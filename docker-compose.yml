@@ -1,0 +1,69 @@
+services:
+  # ─── MongoDB ────────────────────────────────────
+  mongo:
+    image: mongo:7
+    container_name: ecommerce-mongo
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - ecommerce-network
+
+  # ─── Auth Service ────────────────────────────────
+  auth-service:
+    build: ./auth-service
+    container_name: ecommerce-auth
+    ports:
+      - '5001:5001'
+    environment:
+      PORT: 5001
+      MONGO_URI: mongodb://mongo:27017/auth-service-db
+      JWT_SECRET: ecommerce_super_secret_key_2024
+      JWT_EXPIRES_IN: 24h
+    depends_on:
+      - mongo
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+
+  # ─── Product Service ─────────────────────────────
+  product-service:
+    build: ./product-service
+    container_name: ecommerce-products
+    ports:
+      - '5002:5002'
+    environment:
+      PORT: 5002
+      MONGO_URI: mongodb://mongo:27017/product-service-db
+    depends_on:
+      - mongo
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+
+  # ─── API Gateway ─────────────────────────────────
+  api-gateway:
+    build: ./api-gateway
+    container_name: ecommerce-gateway
+    ports:
+      - '3000:3000'
+    environment:
+      PORT: 3000
+      AUTH_SERVICE_URL: http://auth-service:5001
+      PRODUCT_SERVICE_URL: http://product-service:5002
+      JWT_SECRET: ecommerce_super_secret_key_2024
+    depends_on:
+      - auth-service
+      - product-service
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+
+
+networks:
+  ecommerce-network:
+    driver: bridge
